@@ -1,0 +1,2 @@
+cftc_contract_market_code,contract_market_name,currency,contract_size,contract_size_currency,usd_conversion_pair,usd_conversion_direction,verified_source,verified_date
+,# TODO: fill after inspecting CFTC TFF metadata sample rows,,,,,,,

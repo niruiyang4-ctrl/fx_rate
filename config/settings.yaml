@@ -1,0 +1,60 @@
+project:
+  name: fx_quant_research
+  as_of: "2026-11-30"
+
+tushare:
+  exchange: FXCM
+  classify: FX
+  start_date: "20100101"
+  end_date: "20261130"
+  # fx_daily row limit ~1000; download by pair × calendar year
+  chunk_years: 1
+
+universe:
+  # Preferred G10 pairs (USD-signed). Actual set = intersection with fx_obasic.
+  preferred_pairs:
+    - EURUSD
+    - USDJPY
+    - GBPUSD
+    - USDCHF
+    - USDCAD
+    - AUDUSD
+    - NZDUSD
+    - USDSEK
+    - USDNOK
+
+  # +1 if USD is base, -1 if USD is quote
+  usd_sign:
+    EURUSD: -1
+    USDJPY: 1
+    GBPUSD: -1
+    USDCHF: 1
+    USDCAD: 1
+    AUDUSD: -1
+    NZDUSD: -1
+    USDSEK: 1
+    USDNOK: 1
+
+signals:
+  primary_offset_from_month_end: 5  # 5th-last common trading day
+  horizons: [1, 3, 5]
+  position_threshold: 1.5
+  flow_threshold: 1.0
+  z_window_weeks: 156
+  combined_weights:
+    position: 0.5
+    flow: 0.5
+
+costs:
+  slippage_bps: 2.0
+  cost_scenarios_bps: [1, 2, 5, 10]
+
+validation:
+  train_frac: 0.65
+  valid_frac: 0.15
+  # holdout = remainder (chronological)
+
+paths:
+  raw_fx: data/raw/fx
+  processed: data/processed
+  outputs: outputs

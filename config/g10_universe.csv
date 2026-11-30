@@ -1,0 +1,10 @@
+pair,base_currency,quote_currency,usd_is_base,usd_sign,notes
+EURUSD,EUR,USD,0,-1,USD is quote; EURUSD down => USD up
+USDJPY,USD,JPY,1,1,USD is base; USDJPY up => USD up
+GBPUSD,GBP,USD,0,-1,USD is quote
+USDCHF,USD,CHF,1,1,USD is base
+USDCAD,USD,CAD,1,1,USD is base
+AUDUSD,AUD,USD,0,-1,USD is quote
+NZDUSD,NZD,USD,0,-1,USD is quote
+USDSEK,USD,SEK,1,1,USD is base; coverage TBD via fx_obasic
+USDNOK,USD,NOK,1,1,USD is base; coverage TBD via fx_obasic
