@@ -76,7 +76,9 @@ def currency_positioning(pos: pd.DataFrame, window: int) -> pd.DataFrame:
 def load_fx_events_base(path: Path | None = None) -> pd.DataFrame:
     fx = pd.read_csv(path or ROOT / "data" / "processed" / "fx_daily_g10_features.csv")
     fx["date"] = pd.to_datetime(fx["date"].astype(str), format="%Y%m%d")
-    usd_is_base = fx["usd_is_base"].astype(str).str.lower() == "true"
+    # Support bool/0-1/true-false encodings used across FX feature builds.
+    flag = fx["usd_is_base"].astype(str).str.lower().str.strip()
+    usd_is_base = flag.isin(["true", "1", "1.0", "yes"])
     fx["currency"] = np.where(usd_is_base, fx["quote_currency"], fx["base_currency"])
     return add_execution_fields(fx, (1, 3, 5))
 
