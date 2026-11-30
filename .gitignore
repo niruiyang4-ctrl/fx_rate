@@ -26,6 +26,7 @@ outputs/tables/
 outputs/figures/
 outputs/logs/
 outputs/*.html
+!outputs/fx_quant_backtesting_terminal.html
 
 # OS / IDE
 .DS_Store

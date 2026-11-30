@@ -69,9 +69,27 @@ Outputs:
 
 Long foreign-currency futures ⇒ **short USD** before basket aggregation.
 
-## Stage 3+ (not done)
+## Stage 3 — event panel, backtest, OOS, dashboard
 
-Four strategies, OOS, HTML dashboard (`outputs/fx_quant_backtesting_terminal.html`).
+```powershell
+# Runs event panel → four models → OOS/walk-forward → statistics → HTML,
+# then reconciles every required output and writes SHA-256 hashes.
+python -m src.reports.export_results
+```
+
+Implemented:
+
+- One point-in-time pair × month event panel on the shared eligible sample
+- Positioning Only, Flow Only, Combined, and Divergence models
+- 1/3/5-day next-open-to-future-close execution
+- Quoted-spread + slippage costs, plus 1/2/5/10 bps robustness
+- Chronological development / validation / final holdout and expanding walk-forward
+- Threshold sensitivity, Newey–West regressions, and divergence event study
+- Reconciled CSV outputs and standalone dashboard:
+  [`outputs/fx_quant_backtesting_terminal.html`](outputs/fx_quant_backtesting_terminal.html)
+
+The dashboard reports results as research evidence, including null/negative
+outcomes; it does not select a winning model from the final holdout.
 
 ## Tushare Pro MCP
 

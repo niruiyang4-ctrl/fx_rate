@@ -48,6 +48,7 @@ signals:
   horizons: [1, 3, 5]
   position_threshold: 1.5
   flow_threshold: 1.0
+  combined_threshold: 1.0
   z_window_weeks: 156
   combined_weights:
     position: 0.5

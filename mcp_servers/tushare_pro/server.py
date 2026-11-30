@@ -8,7 +8,13 @@ from __future__ import annotations
 
 import logging
 import sys
+from pathlib import Path
 from typing import Any
+
+# Cursor MCP often launches without project cwd; ensure package imports work.
+_ROOT = Path(__file__).resolve().parents[2]
+if str(_ROOT) not in sys.path:
+    sys.path.insert(0, str(_ROOT))
 
 from mcp.server import MCPServer
 
