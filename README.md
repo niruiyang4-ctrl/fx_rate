@@ -107,6 +107,19 @@ Results are written to
 the dashboard. They are labelled exploratory; the legacy holdout has already
 been observed and is not treated as fresh confirmation data.
 
+A second exploratory study (`src/backtest/signal_research.py`) tests:
+
+- currency-level CFTC positioning (each pair uses its own currency's
+  leveraged-fund Z-score instead of the shared USD basket), from 2013
+- the same rules on every weekly CFTC release, not only month-end
+- cross-sectional ranking and leveraged-fund vs asset-manager divergence
+- the unchanged USD-basket rule on the longer sample that does not need flow
+- signal-day sensitivity of the four benchmarks (T-3 to T-8)
+
+Every candidate's p-value is Holm-adjusted for the number of variants tried.
+Outputs: `signal_research_summary.csv`, `signal_research_ledger.csv`,
+`signal_offset_sensitivity.csv`.
+
 ## Tushare Pro MCP
 
 Local stdio MCP server under `mcp_servers/tushare_pro` for Cursor.

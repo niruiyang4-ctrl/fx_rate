@@ -13,6 +13,7 @@ import pandas as pd
 from src.backtest.analysis import run as run_analysis
 from src.backtest.run_backtest import run as run_backtest
 from src.backtest.signal_enhancements import run as run_signal_enhancements
+from src.backtest.signal_research import run as run_signal_research
 from src.features.event_panel import run as run_event_panel
 from src.reports.build_dashboard import build_dashboard
 
@@ -31,6 +32,9 @@ REQUIRED = [
     "outputs/tables/event_study_results.csv",
     "outputs/tables/signal_enhancement_candidates.csv",
     "outputs/tables/signal_enhancement_ledger.csv",
+    "outputs/tables/signal_research_summary.csv",
+    "outputs/tables/signal_research_ledger.csv",
+    "outputs/tables/signal_offset_sensitivity.csv",
     "outputs/tables/data_quality_report.csv",
     "data/processed/fx_backtest_event_panel.csv",
     "outputs/fx_quant_backtesting_terminal.html",
@@ -87,6 +91,7 @@ def run() -> dict:
     run_backtest()
     run_analysis()
     run_signal_enhancements()
+    run_signal_research()
     build_dashboard()
     summary = reconcile()
 

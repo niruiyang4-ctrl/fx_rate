@@ -105,6 +105,8 @@ def build_dashboard() -> Path:
     regressions = pd.read_csv(tables / "regression_results.csv")
     event_study = pd.read_csv(tables / "event_study_results.csv")
     enhancements = pd.read_csv(tables / "signal_enhancement_candidates.csv")
+    research = pd.read_csv(tables / "signal_research_summary.csv")
+    offsets = pd.read_csv(tables / "signal_offset_sensitivity.csv")
     quality = pd.read_csv(tables / "data_quality_report.csv")
     panel = pd.read_csv(ROOT / "data" / "processed" / "fx_backtest_event_panel.csv")
 
@@ -186,6 +188,35 @@ def build_dashboard() -> Path:
             ("number_of_trades", "Trades", False),
         ],
     )
+    research_table = _table(
+        research[research["horizon"] == 5].sort_values(
+            ["study", "sharpe"], ascending=[True, False]
+        ),
+        [
+            ("study", "Study", False),
+            ("model", "Candidate", False),
+            ("start", "Start", False),
+            ("periods", "Periods", False),
+            ("total_return", "Total return", True),
+            ("sharpe", "Sharpe", False),
+            ("holm_p_value", "Holm p", False),
+            ("trades", "Trades", False),
+            ("development_sharpe", "Dev Sharpe", False),
+            ("validation_sharpe", "Valid Sharpe", False),
+            ("holdout_sharpe", "Holdout Sharpe", False),
+        ],
+    )
+    offset_pivot = (
+        offsets[offsets["horizon"] == 5]
+        .pivot(index="model", columns="signal_offset", values="sharpe")
+        .rename(columns=lambda k: f"T-{k}")
+        .reset_index()
+    )
+    offset_table = _table(
+        offset_pivot,
+        [("model", "Model (5-day Sharpe)", False)]
+        + [(c, c, False) for c in offset_pivot.columns if c != "model"],
+    )
 
     warning_html = (
         "<div class='alert danger'>Raw-data errors remain in the audit. Derived features "
@@ -229,6 +260,12 @@ table{{border-collapse:collapse;width:100%;font-size:12px}} th,td{{padding:9px 1
 <div class="panel full"><h2>Exploratory signal enhancements — 5 day</h2>
 <p class="sub">Diagnostic only: these candidates do not replace the four pre-registered benchmarks. The legacy holdout was already observed in prior research and is not a fresh confirmation sample.</p>
 {enhancement_table}</div>
+<div class="panel full"><h2>Currency-level and weekly positioning research - 5 day</h2>
+<p class="sub">Exploratory. Holm p adjusts every candidate in this study for multiple testing. Basket reference is the unchanged USD-basket contrarian rule on the longer sample that does not require the flow proxy.</p>
+{research_table}</div>
+<div class="panel full"><h2>Signal-day sensitivity - benchmark models</h2>
+<p class="sub">The four pre-registered models re-run with signals on the k-th last trading day; T-5 is the pre-registered choice.</p>
+{offset_table}</div>
 </section>
 <footer>Source: Tushare FXCM, official CFTC TFF, Eastmoney adjusted-price proxies. CFTC historical release timestamps are conservatively approximated. Full results are in outputs/tables.</footer>
 </main></body></html>"""
