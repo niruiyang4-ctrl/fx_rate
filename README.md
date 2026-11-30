@@ -69,6 +69,20 @@ Long foreign-currency futures ⇒ **short USD** before basket aggregation.
 
 Four strategies, OOS, HTML dashboard (`outputs/fx_quant_backtesting_terminal.html`).
 
+## Tushare Pro MCP
+
+Local stdio MCP server under `mcp_servers/tushare_pro` for Cursor.
+
+```powershell
+.\.venv\Scripts\Activate.ps1
+pip install -r requirements.txt
+# TUSHARE_TOKEN already in .env
+python -m mcp_servers.tushare_pro   # stdio; normally launched by Cursor
+```
+
+Cursor config (`%USERPROFILE%\.cursor\mcp.json`) entry `tushare-pro` points at this venv.
+Reload MCP / restart Cursor after install. Details: [`mcp_servers/tushare_pro/README.md`](mcp_servers/tushare_pro/README.md).
+
 ## GitHub
 
 https://github.com/niruiyang4-ctrl/fx_rate (private)
