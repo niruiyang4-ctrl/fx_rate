@@ -118,6 +118,24 @@ A second exploratory study (`src/backtest/signal_research.py`) tests:
 
 Every candidate's p-value is Holm-adjusted for the number of variants tried.
 
+## Research 1 — Positioning Signal Enhancement
+
+Focused study of CFTC positioning structure itself
+(`src/features/positioning_structure.py`, `src/backtest/positioning_research.py`):
+
+- Net / gross long / gross short USD notionals and OI normalization
+- Rolling percentiles and Z-scores
+- Weekly change and change acceleration
+- Extreme vs ordinary crowding event study (`|z|<1`, `1–1.5`, `≥1.5`)
+
+Core result on the longer positioning-only sample (~130 month-ends):
+extreme crowding fade returns are significantly higher than ordinary
+(`extreme_minus_ordinary` 5-day p≈0.0045). No alternative trading rule beat the
+pre-registered `|z|≥1.5` baseline after Holm adjustment.
+
+Outputs: `positioning_research_event_study.csv`,
+`positioning_research_summary.csv`, `positioning_research_verdict.json`.
+
 ## Interactive parameter lab
 
 The dashboard embeds the eligible event panels for signal days T-3 to T-8 and
