@@ -91,6 +91,22 @@ Implemented:
 The dashboard reports results as research evidence, including null/negative
 outcomes; it does not select a winning model from the final holdout.
 
+## Exploratory signal enhancements
+
+The export also evaluates five mechanically specified candidates without
+changing the four pre-registered benchmarks:
+
+- crowded positioning with a confirming four-week position change
+- rolling 10/90 positioning-percentile tails
+- capped continuous positioning exposure
+- continuous positioning/flow divergence
+- quarter-end-only combined signals
+
+Results are written to
+`outputs/tables/signal_enhancement_candidates.csv` and displayed separately in
+the dashboard. They are labelled exploratory; the legacy holdout has already
+been observed and is not treated as fresh confirmation data.
+
 ## Tushare Pro MCP
 
 Local stdio MCP server under `mcp_servers/tushare_pro` for Cursor.

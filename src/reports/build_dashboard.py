@@ -104,6 +104,7 @@ def build_dashboard() -> Path:
     oos = pd.read_csv(tables / "oos_performance.csv")
     regressions = pd.read_csv(tables / "regression_results.csv")
     event_study = pd.read_csv(tables / "event_study_results.csv")
+    enhancements = pd.read_csv(tables / "signal_enhancement_candidates.csv")
     quality = pd.read_csv(tables / "data_quality_report.csv")
     panel = pd.read_csv(ROOT / "data" / "processed" / "fx_backtest_event_panel.csv")
 
@@ -169,6 +170,22 @@ def build_dashboard() -> Path:
             ("t_stat", "t-stat", False),
         ],
     )
+    enhancement_table = _table(
+        enhancements[
+            (enhancements["horizon"] == 5)
+            & enhancements["sample"].isin(
+                ["full_exploratory", "validation", "legacy_holdout_diagnostic"]
+            )
+        ].sort_values(["sample", "sharpe"], ascending=[True, False]),
+        [
+            ("sample", "Sample", False),
+            ("model", "Candidate", False),
+            ("total_return", "Total return", True),
+            ("sharpe", "Sharpe", False),
+            ("max_drawdown", "Max DD", True),
+            ("number_of_trades", "Trades", False),
+        ],
+    )
 
     warning_html = (
         "<div class='alert danger'>Raw-data errors remain in the audit. Derived features "
@@ -209,6 +226,9 @@ table{{border-collapse:collapse;width:100%;font-size:12px}} th,td{{padding:9px 1
 <div class="panel"><h2>Final chronological holdout</h2>{oos_table}</div>
 <div class="panel"><h2>Flow predictability (Newey–West)</h2>{reg_table}</div>
 <div class="panel full"><h2>Divergence event study — 5 day</h2>{event_table}</div>
+<div class="panel full"><h2>Exploratory signal enhancements — 5 day</h2>
+<p class="sub">Diagnostic only: these candidates do not replace the four pre-registered benchmarks. The legacy holdout was already observed in prior research and is not a fresh confirmation sample.</p>
+{enhancement_table}</div>
 </section>
 <footer>Source: Tushare FXCM, official CFTC TFF, Eastmoney adjusted-price proxies. CFTC historical release timestamps are conservatively approximated. Full results are in outputs/tables.</footer>
 </main></body></html>"""

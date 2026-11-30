@@ -2,6 +2,10 @@ import numpy as np
 import pandas as pd
 
 from src.backtest.run_backtest import build_monthly_returns, evaluate_models
+from src.backtest.signal_enhancements import (
+    candidate_signals,
+    evaluate_candidates,
+)
 from src.backtest.metrics import max_drawdown
 from src.features.event_panel import asof_positioning
 
@@ -67,3 +71,44 @@ def test_stage3_cost_and_equal_weight_reconcile():
 def test_drawdown_includes_initial_equity_peak():
     equity = pd.Series([90.0, 95.0, 85.0])
     assert np.isclose(max_drawdown(equity), -0.15)
+
+
+def test_candidate_signals_are_separate_and_mechanically_defined():
+    panel = pd.DataFrame(
+        {
+            "usd_position_z": [2.0, -2.0, 0.2],
+            "usd_position_percentile": [0.95, 0.05, 0.50],
+            "usd_position_chg_4w": [0.2, -0.2, 0.1],
+            "usd_flow_z": [-1.0, 1.0, 1.0],
+            "quarter_end": [True, False, True],
+        }
+    )
+    signals = candidate_signals(panel, _settings())
+    assert signals["position_change_confirmed"].tolist() == [-1.0, 1.0, 0.0]
+    assert signals["position_percentile_tail"].tolist() == [-1.0, 1.0, 0.0]
+    assert signals["quarter_end_combined"].tolist() == [-1.0, 0.0, 0.0]
+
+
+def test_continuous_candidate_cost_scales_with_exposure():
+    panel = pd.DataFrame(
+        {
+            "date": ["2024-03-22"],
+            "pair": ["EURUSD"],
+            "usd_position_z": [1.0],
+            "usd_position_percentile": [0.7],
+            "usd_position_chg_4w": [0.1],
+            "usd_flow_z": [0.0],
+            "quarter_end": [True],
+            "entry_date": ["2024-03-25"],
+            "entry_spread_bps": [2.0],
+            "exit_date_1d": ["2024-03-25"],
+            "exit_spread_bps_1d": [2.0],
+            "usd_fwd_1d": [0.01],
+            "analysis_eligible": [True],
+        }
+    )
+    result = evaluate_candidates(panel, _settings())
+    row = result[result["model"] == "position_continuous"].iloc[0]
+    assert np.isclose(row["trade_side"], -0.5)
+    assert np.isclose(row["cost_bps"], 2.0)
+    assert np.isclose(row["net_pnl"], -0.0052)
