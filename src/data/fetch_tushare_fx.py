@@ -142,10 +142,26 @@ def coverage_report(df: pd.DataFrame, pair: str) -> dict:
     }
 
 
+def merge_fx_frames(existing: pd.DataFrame, new: pd.DataFrame) -> pd.DataFrame:
+    """Merge incremental downloads, preferring newly downloaded rows."""
+    frames = [x.copy() for x in (existing, new) if x is not None and not x.empty]
+    if not frames:
+        return pd.DataFrame(columns=REQUIRED_DAILY_COLS)
+    out = pd.concat(frames, ignore_index=True)
+    out["ts_code"] = out["ts_code"].astype(str)
+    out["trade_date"] = out["trade_date"].astype(str).str.replace(r"\.0$", "", regex=True)
+    return (
+        out.drop_duplicates(subset=["ts_code", "trade_date"], keep="last")
+        .sort_values(["ts_code", "trade_date"])
+        .reset_index(drop=True)
+    )
+
+
 def run_download(
     start_date: str | None = None,
     end_date: str | None = None,
     pairs: list[str] | None = None,
+    merge_existing: bool = True,
 ) -> Path:
     settings = load_settings()
     ts_cfg = settings["tushare"]
@@ -190,6 +206,9 @@ def run_download(
                 break
 
         pair_path = out_dir / f"fx_daily_{pair}.csv"
+        if merge_existing and pair_path.exists():
+            existing_pair = pd.read_csv(pair_path, dtype={"trade_date": str})
+            pair_df = merge_fx_frames(existing_pair, pair_df)
         pair_df.to_csv(pair_path, index=False)
         cov = coverage_report(pair_df, pair)
         coverage_rows.append(cov)
@@ -201,15 +220,18 @@ def run_download(
     coverage_path = out_dir / "fx_coverage_report.csv"
     coverage.to_csv(coverage_path, index=False)
 
-    if all_frames:
-        combined = pd.concat(all_frames, ignore_index=True)
-        combined = combined.drop_duplicates(subset=["ts_code", "trade_date"]).sort_values(
-            ["ts_code", "trade_date"]
-        )
-    else:
-        combined = pd.DataFrame(columns=REQUIRED_DAILY_COLS)
-
     combined_path = ROOT / "data" / "raw" / "fx" / "fx_daily_g10_raw.csv"
+    new_combined = (
+        pd.concat(all_frames, ignore_index=True)
+        if all_frames
+        else pd.DataFrame(columns=REQUIRED_DAILY_COLS)
+    )
+    if merge_existing and combined_path.exists():
+        existing_combined = pd.read_csv(combined_path, dtype={"trade_date": str})
+        combined = merge_fx_frames(existing_combined, new_combined)
+    else:
+        combined = merge_fx_frames(pd.DataFrame(), new_combined)
+
     # Also write under processed-adjacent raw path expected by the spec
     combined.to_csv(combined_path, index=False)
     # Spec path alias
@@ -235,8 +257,18 @@ def main() -> None:
         default=None,
         help="Optional subset e.g. EURUSD USDJPY",
     )
+    parser.add_argument(
+        "--replace",
+        action="store_true",
+        help="Replace stored raw data instead of incrementally merging it",
+    )
     args = parser.parse_args()
-    run_download(start_date=args.start, end_date=args.end, pairs=args.pairs)
+    run_download(
+        start_date=args.start,
+        end_date=args.end,
+        pairs=args.pairs,
+        merge_existing=not args.replace,
+    )
 
 
 if __name__ == "__main__":

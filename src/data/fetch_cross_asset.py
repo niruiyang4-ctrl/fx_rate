@@ -55,9 +55,20 @@ def download_eastmoney(ticker: str, secid: str, limit: int = 10000) -> pd.DataFr
         "User-Agent": "Mozilla/5.0",
         "Referer": "https://quote.eastmoney.com/",
     }
-    r = requests.get(EASTMONEY_KLINE, params=params, headers=headers, timeout=60)
-    r.raise_for_status()
-    payload = r.json()
+    last_error: Exception | None = None
+    payload: dict = {}
+    for attempt in range(3):
+        try:
+            r = requests.get(EASTMONEY_KLINE, params=params, headers=headers, timeout=60)
+            r.raise_for_status()
+            payload = r.json()
+            break
+        except (requests.RequestException, ValueError) as exc:
+            last_error = exc
+            if attempt < 2:
+                time.sleep(2**attempt)
+    else:
+        raise RuntimeError(f"Eastmoney download failed for {ticker}: {last_error}")
     klines = (payload.get("data") or {}).get("klines") or []
     if not klines:
         return pd.DataFrame(columns=["date", "ticker", "adj_close", "close", "source"])
@@ -109,11 +120,24 @@ def run_download(start: str = "2010-01-01", end: str = "2026-11-30") -> Path:
                 logger.warning("No Eastmoney secid mapping for %s", t)
                 continue
             logger.info("Downloading %s (%s) for role=%s", t, secid, role)
-            df = download_eastmoney(t, secid)
+            cached_path = out_dir / f"{t}_daily.csv"
+            try:
+                df = download_eastmoney(t, secid)
+            except RuntimeError as exc:
+                if cached_path.exists():
+                    logger.warning("%s; using cached %s", exc, cached_path)
+                    df = pd.read_csv(cached_path, parse_dates=["date"])
+                else:
+                    logger.warning("%s; no cache available", exc)
+                    continue
             time.sleep(0.4)
             if df.empty:
-                logger.warning("%s empty for role=%s", t, role)
-                continue
+                if cached_path.exists():
+                    logger.warning("%s empty; using cached %s", t, cached_path)
+                    df = pd.read_csv(cached_path, parse_dates=["date"])
+                else:
+                    logger.warning("%s empty for role=%s", t, role)
+                    continue
             df = df[(df["date"] >= start_ts) & (df["date"] <= end_ts)]
             if df.empty:
                 logger.warning("%s has no rows in [%s, %s]", t, start, end)
@@ -151,16 +175,30 @@ def run_download(start: str = "2010-01-01", end: str = "2026-11-30") -> Path:
         )
 
     cov = pd.DataFrame(coverage_rows)
-    cov.to_csv(out_dir / "cross_asset_coverage.csv", index=False)
+    expected_roles = set(cfg["proxies"])
+    downloaded_roles = {str(f["role"].iloc[0]) for f in frames if not f.empty}
+    missing_roles = sorted(expected_roles - downloaded_roles)
+    if missing_roles and cfg.get("policy", {}).get("require_all_four_for_flow", True):
+        raise RuntimeError(
+            "Cross-asset download incomplete; refusing to overwrite existing combined data. "
+            f"Missing roles: {missing_roles}"
+        )
 
     if frames:
         combined = pd.concat(frames, ignore_index=True)
     else:
-        combined = pd.DataFrame(
-            columns=["date", "ticker", "adj_close", "close", "source", "secid", "role"]
+        raise RuntimeError(
+            "Cross-asset download returned no rows; refusing to overwrite existing data"
         )
+
+    cov_tmp = out_dir / "cross_asset_coverage.csv.tmp"
+    cov.to_csv(cov_tmp, index=False)
+    cov_tmp.replace(out_dir / "cross_asset_coverage.csv")
+
     combined_path = out_dir / "cross_asset_daily.csv"
-    combined.to_csv(combined_path, index=False)
+    combined_tmp = out_dir / "cross_asset_daily.csv.tmp"
+    combined.to_csv(combined_tmp, index=False)
+    combined_tmp.replace(combined_path)
 
     (out_dir / "SOURCE.md").write_text(
         "# Cross-asset source\n\n"

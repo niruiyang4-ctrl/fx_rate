@@ -8,5 +8,11 @@ def round_trip_cost_bps(spread_entry: float, spread_exit: float, slippage_bps: f
     return (spread_entry + spread_exit) / 2.0 + slippage_bps
 
 
-def net_pnl(gross: float, cost: float) -> float:
-    return gross - cost
+def bps_to_return(cost_bps: float) -> float:
+    """Convert basis points to decimal return units."""
+    return cost_bps / 10_000.0
+
+
+def net_pnl(gross_return: float, cost_bps: float) -> float:
+    """Deduct a basis-point cost from a decimal gross return."""
+    return gross_return - bps_to_return(cost_bps)

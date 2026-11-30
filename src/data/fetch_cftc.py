@@ -16,13 +16,15 @@ from pathlib import Path
 
 import pandas as pd
 import requests
-import yaml
+from pandas.tseries.holiday import USFederalHolidayCalendar
+from pandas.tseries.offsets import CustomBusinessDay
 
 ROOT = Path(__file__).resolve().parents[2]
 # Separate Socrata datasets — Combined and FutOnly are NOT the same view.
 URL_COMBINED = "https://publicreporting.cftc.gov/resource/yw9f-hn96.json"
 URL_FUTONLY = "https://publicreporting.cftc.gov/resource/gpe5-46if.json"
 logger = logging.getLogger(__name__)
+US_BUSINESS_DAY = CustomBusinessDay(calendar=USFederalHolidayCalendar())
 
 KEEP_FIELDS = [
     "report_date_as_yyyy_mm_dd",
@@ -95,10 +97,11 @@ def normalize_raw(df: pd.DataFrame) -> pd.DataFrame:
     out["cftc_contract_market_code"] = out["cftc_contract_market_code"].astype(str).str.zfill(6)
     out["report_date"] = pd.to_datetime(out["report_date_as_yyyy_mm_dd"]).dt.normalize()
     # Official schedule: Tuesday report, Friday release (~3 calendar days).
-    # Without a historical release timestamp feed, use this conservative calendar rule.
+    # Without a historical release timestamp feed, mark the date as assumed and
+    # wait until the next US business day before allowing the observation.
     out["publication_date"] = out["report_date"] + pd.Timedelta(days=3)
-    # Usable only on the next calendar day after assumed publication (typically Monday).
-    out["available_date"] = out["publication_date"] + pd.Timedelta(days=1)
+    out["publication_date_assumed"] = True
+    out["available_date"] = out["publication_date"].map(lambda d: d + US_BUSINESS_DAY)
     out["available_timestamp"] = out["available_date"] + pd.Timedelta(hours=0)
 
     num_cols = [
@@ -184,8 +187,8 @@ def split_and_save(raw: pd.DataFrame, out_dir: Path, contract_map: pd.DataFrame)
         "subgroup for this mapping — intentionally excluded (no fabricated coverage).\n"
         "Cross-rate contracts (e.g. EURO FX/JPY XRATE) excluded.\n"
         "Datasets: Combined=yw9f-hn96, FuturesOnly=gpe5-46if (separate endpoints).\n"
-        "Publication lag: publication_date = report_date + 3d; "
-        "available_date = publication_date + 1d (conservative).\n",
+        "Publication lag: publication_date = report_date + 3d (assumed); "
+        "available_date = next US federal business day (conservative).\n",
         encoding="utf-8",
     )
     paths["notes"] = note

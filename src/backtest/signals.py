@@ -32,10 +32,10 @@ def signal_combined(
     theta_c: float,
 ) -> pd.Series:
     score = -w_p * position_z + w_f * flow_z
-    out = np.sign(score).astype(int)
-    out = pd.Series(out, index=position_z.index)
-    out = out.where(score.abs() >= theta_c, 0)
-    return out.astype(int)
+    out = pd.Series(0, index=score.index, dtype=int)
+    trade = score.notna() & (score.abs() >= theta_c)
+    out.loc[trade] = np.sign(score.loc[trade]).astype(int)
+    return out
 
 
 def signal_divergence(

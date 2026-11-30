@@ -13,9 +13,9 @@ tushare:
 cftc:
   combined_dataset: yw9f-hn96
   futures_only_dataset: gpe5-46if
-  # Conservative availability: Tue report -> Fri publish (+3d) -> next day (+1d)
+  # Conservative availability: Tue report -> assumed Fri publish -> next US business day
   publication_lag_days: 3
-  available_lag_after_publication_days: 1
+  available_on_next_us_business_day: true
   # SEK/NOK intentionally unmapped (no standard CME FX major in TFF sample)
 
 universe:

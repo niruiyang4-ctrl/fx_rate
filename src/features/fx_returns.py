@@ -26,6 +26,26 @@ def pair_from_ts_code(ts_code: str) -> str:
     return str(ts_code).replace(".FXCM", "").upper()
 
 
+def valid_fx_trading_dates(trade_date: pd.Series) -> pd.Series:
+    """Keep Monday-Friday FX bars; FXCM can publish weekend-labelled bars."""
+    dates = pd.to_datetime(trade_date.astype(str), format="%Y%m%d", errors="coerce")
+    return dates.notna() & (dates.dt.day_of_week < 5)
+
+
+def valid_fx_ohlc(df: pd.DataFrame) -> pd.Series:
+    """Validate positive, non-crossed Bid/Ask OHLC bars."""
+    mask = pd.Series(True, index=df.index)
+    for side in ("bid", "ask"):
+        cols = [f"{side}_{x}" for x in ("open", "close", "high", "low")]
+        mask &= df[cols].notna().all(axis=1) & (df[cols] > 0).all(axis=1)
+        mask &= df[f"{side}_high"] >= df[[f"{side}_open", f"{side}_close"]].max(axis=1)
+        mask &= df[f"{side}_low"] <= df[[f"{side}_open", f"{side}_close"]].min(axis=1)
+        mask &= df[f"{side}_low"] <= df[f"{side}_high"]
+    for suffix in ("open", "close", "high", "low"):
+        mask &= df[f"bid_{suffix}"] <= df[f"ask_{suffix}"]
+    return mask
+
+
 def mid_price(bid: pd.Series, ask: pd.Series) -> pd.Series:
     return (bid.astype(float) + ask.astype(float)) / 2.0
 
@@ -71,7 +91,9 @@ def build_fx_features(raw: pd.DataFrame, universe: pd.DataFrame | None = None) -
 
     df = raw.copy()
     df["pair"] = df["ts_code"].map(pair_from_ts_code)
-    df["trade_date"] = df["trade_date"].astype(str)
+    df["trade_date"] = df["trade_date"].astype(str).str.replace(r"\.0$", "", regex=True)
+    df = df.loc[valid_fx_trading_dates(df["trade_date"])].copy()
+    df = df.loc[valid_fx_ohlc(df)].copy()
     df = df.sort_values(["pair", "trade_date"]).reset_index(drop=True)
 
     frames: list[pd.DataFrame] = []

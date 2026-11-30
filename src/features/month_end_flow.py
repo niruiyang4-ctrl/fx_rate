@@ -26,19 +26,22 @@ def load_cross_asset(path: Path | None = None) -> pd.DataFrame:
 
 
 def mtd_return(prices: pd.Series, signal_date: pd.Timestamp) -> float:
-    """MTD through signal_date only (no future month days)."""
-    if signal_date not in prices.index and signal_date not in prices.index.normalize():
-        # use last available on/before signal_date
-        avail = prices.index[prices.index <= signal_date]
-        if len(avail) == 0:
-            return np.nan
-        signal_date = avail[-1]
-    month_mask = (prices.index.year == signal_date.year) & (prices.index.month == signal_date.month)
-    month_px = prices.loc[month_mask]
-    month_px = month_px[month_px.index <= signal_date]
-    if len(month_px) < 2:
+    """Log MTD return from the prior month-end close through signal_date.
+
+    Using the first current-month close as the denominator would omit the
+    first trading day's return, so the baseline is the last observation
+    strictly before the first calendar day of the signal month.
+    """
+    prices = prices.dropna().sort_index()
+    available = prices.index[prices.index <= signal_date]
+    if len(available) == 0:
         return np.nan
-    return float(np.log(month_px.iloc[-1] / month_px.iloc[0]))
+    asof_date = available[-1]
+    month_start = asof_date.to_period("M").start_time
+    baseline = prices.loc[prices.index < month_start]
+    if baseline.empty:
+        return np.nan
+    return float(np.log(prices.loc[asof_date] / baseline.iloc[-1]))
 
 
 def fifth_last_trading_days(calendar: pd.DatetimeIndex, offset: int = 5) -> pd.DataFrame:
@@ -68,6 +71,7 @@ def build_flow_panel(
     cross: pd.DataFrame,
     signal_offset: int = 5,
     require_all_four: bool = True,
+    common_calendar: pd.DatetimeIndex | None = None,
 ) -> pd.DataFrame:
     wide = (
         cross.dropna(subset=["adj_close"])
@@ -84,8 +88,13 @@ def build_flow_panel(
         cal = wide.dropna(subset=needed).index
     else:
         cal = wide.dropna(how="all").index
+    if common_calendar is not None:
+        fx_cal = pd.DatetimeIndex(common_calendar).normalize().unique()
+        cal = cal.intersection(fx_cal)
 
     signals = fifth_last_trading_days(cal, offset=signal_offset)
+    sources = sorted(cross["source"].dropna().astype(str).unique())
+    flow_source = ",".join(sources) if sources else "unknown"
     rows: list[dict] = []
     for _, s in signals.iterrows():
         d = pd.Timestamp(s["signal_date"])
@@ -107,10 +116,14 @@ def build_flow_panel(
                 "relative_bond_mtd": rel_bd,
                 # usd_mtd_return left for later FX join; keep separate control
                 "usd_mtd_return": np.nan,
-                "flow_source": "yfinance_adj_close_proxy",
+                "flow_source": flow_source,
             }
         )
 
+    if not rows:
+        raise RuntimeError(
+            "No month-end signal dates found. Check cross-asset data and FX calendar coverage."
+        )
     panel = pd.DataFrame(rows).sort_values("signal_date").reset_index(drop=True)
     # Pre-registered: FlowProxy = -0.5 ZEq - 0.5 ZBond  (positive => USD buying)
     panel["z_eq"] = rolling_z_expanding_prior(panel["relative_equity_mtd"])
@@ -133,6 +146,15 @@ def build_flow_panel(
     return panel
 
 
+def load_fx_common_calendar(path: Path | None = None) -> pd.DatetimeIndex:
+    """Dates with a valid mid close for every pair in the current FX universe."""
+    p = path or ROOT / "data" / "processed" / "fx_daily_g10_features.csv"
+    fx = pd.read_csv(p, usecols=["date", "pair", "mid_close"])
+    fx["date"] = pd.to_datetime(fx["date"].astype(str))
+    wide = fx.pivot_table(index="date", columns="pair", values="mid_close", aggfunc="last")
+    return pd.DatetimeIndex(wide.dropna(how="any").index)
+
+
 def run(signal_offset: int | None = None) -> Path:
     settings = load_settings()
     offset = signal_offset or int(settings["signals"]["primary_offset_from_month_end"])
@@ -141,7 +163,13 @@ def run(signal_offset: int | None = None) -> Path:
     require_all = bool(proxy_cfg.get("policy", {}).get("require_all_four_for_flow", True))
 
     cross = load_cross_asset()
-    panel = build_flow_panel(cross, signal_offset=offset, require_all_four=require_all)
+    fx_calendar = load_fx_common_calendar()
+    panel = build_flow_panel(
+        cross,
+        signal_offset=offset,
+        require_all_four=require_all,
+        common_calendar=fx_calendar,
+    )
     out = ROOT / "data" / "processed" / "month_end_flow.csv"
     out.parent.mkdir(parents=True, exist_ok=True)
     panel.to_csv(out, index=False)

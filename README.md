@@ -19,6 +19,7 @@ Never commit `.env`. The token stays local.
 ## Stage 1 — Tushare FX spot
 
 ```powershell
+# Incremental by default; use --replace only for an intentional clean rebuild.
 python -m src.data.fetch_tushare_fx
 python -m src.features.fx_returns
 python -m src.data.validate_data
@@ -31,9 +32,12 @@ Designed to avoid common pitfalls:
 
 - Contract map verified against CME sizes; **no SEK/NOK fabrication**
 - **Combined** (`yw9f-hn96`) and **FutOnly** (`gpe5-46if`) are separate downloads
-- Publication lag: `available_date = report_date + 4 calendar days` (Tue→Fri+1)
+- Publication lag: assumed Friday release, usable on the **next US business day**
 - Cross-asset via **Eastmoney** (Yahoo blocked in CN; Tushare `us_daily` empty / rate-limited); documented in `data/raw/cross_asset/SOURCE.md`
+- Failed cross-asset refreshes use verified cache and never overwrite combined data with an empty file
 - Missing ETF days stay **NA** (never filled with 0)
+- MTD returns use the prior month-end close and T-5 uses the FX × ETF common calendar
+- Weekend-labelled and invalid Bid/Ask/OHLC FX bars are excluded from derived features
 
 ```powershell
 # CFTC TFF for mapped FX majors
