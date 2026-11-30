@@ -1,2 +1,8 @@
 cftc_contract_market_code,contract_market_name,currency,contract_size,contract_size_currency,usd_conversion_pair,usd_conversion_direction,verified_source,verified_date
-,# TODO: fill after inspecting CFTC TFF metadata sample rows,,,,,,,
+099741,EURO FX,EUR,125000,EUR,EURUSD,direct,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+097741,JAPANESE YEN,JPY,12500000,JPY,USDJPY,invert,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+096742,BRITISH POUND,GBP,62500,GBP,GBPUSD,direct,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+092741,SWISS FRANC,CHF,125000,CHF,USDCHF,invert,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+090741,CANADIAN DOLLAR,CAD,100000,CAD,USDCAD,invert,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+232741,AUSTRALIAN DOLLAR,AUD,100000,AUD,AUDUSD,direct,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30
+112741,NZ DOLLAR,NZD,100000,NZD,NZDUSD,direct,CME FX Product Guide 2026 + CFTC contract_units,2026-11-30

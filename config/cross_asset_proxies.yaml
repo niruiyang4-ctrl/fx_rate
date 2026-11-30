@@ -1,0 +1,36 @@
+# Flow Proxy ETF / total-return proxies
+#
+# Provider reality (probed 2026-11-30 from this machine):
+# - Yahoo Finance / yfinance: blocked in mainland China
+# - Tushare us_daily: empty for SPY.* + 1 req/min limit
+# - Eastmoney US kline (fqt=1): works — used as stage-2 primary source
+
+source:
+  name: eastmoney
+  field: close_fqt1
+  notes: >
+    Forward-adjusted daily close from Eastmoney US quote API.
+    Documented substitute for Yahoo Adj Close / Tushare us_daily.
+
+proxies:
+  us_equity:
+    ticker: SPY
+    currency: USD
+    role: us_equity_mtd_return
+  exus_equity:
+    ticker: ACWX
+    currency: USD
+    role: exus_equity_mtd_return
+    fallback: [VEU, EFA]
+  us_bond:
+    ticker: AGG
+    currency: USD
+    role: us_bond_mtd_return
+  exus_bond:
+    ticker: BNDX
+    currency: USD
+    role: exus_bond_mtd_return
+
+policy:
+  missing_data: leave_na
+  require_all_four_for_flow: true

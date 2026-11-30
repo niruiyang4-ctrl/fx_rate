@@ -19,44 +19,56 @@ Never commit `.env`. The token stays local.
 ## Stage 1 — Tushare FX spot
 
 ```powershell
-# Discover FXCM pairs + download G10 daily bid/ask
 python -m src.data.fetch_tushare_fx
-
-# Optional date / pair filters
-python -m src.data.fetch_tushare_fx --start 20240101 --end 20241130 --pairs EURUSD USDJPY
-
-# Build USD-signed returns + forward returns
 python -m src.features.fx_returns
-
-# Data quality report
 python -m src.data.validate_data
-
-# Unit tests
 pytest -q
+```
+
+## Stage 2 — CFTC positioning + Flow Proxy
+
+Designed to avoid common pitfalls:
+
+- Contract map verified against CME sizes; **no SEK/NOK fabrication**
+- **Combined** (`yw9f-hn96`) and **FutOnly** (`gpe5-46if`) are separate downloads
+- Publication lag: `available_date = report_date + 4 calendar days` (Tue→Fri+1)
+- Cross-asset via **Eastmoney** (Yahoo blocked in CN; Tushare `us_daily` empty / rate-limited); documented in `data/raw/cross_asset/SOURCE.md`
+- Missing ETF days stay **NA** (never filled with 0)
+
+```powershell
+# CFTC TFF for mapped FX majors
+python -m src.data.fetch_cftc
+
+# ETF proxies for Flow Proxy (SPY / ACWX / AGG / BNDX via Eastmoney)
+python -m src.data.fetch_cross_asset
+
+# USD positioning basket + rolling Z (needs FX features for notional)
+python -m src.features.positioning --universe combined
+python -m src.features.positioning --universe futures_only
+
+# Month-end Flow Proxy at T-5
+python -m src.features.month_end_flow
 ```
 
 Outputs:
 
-- `data/raw/fx/fx_obasic_fxcm.csv` — universe discovery
-- `data/raw/fx/fx_daily_g10_raw.csv` — raw bid/ask OHLC
-- `data/raw/fx/fx_coverage_report.csv` — per-pair coverage
-- `data/processed/fx_daily_g10_features.csv` — mid prices + USD returns
+- `config/cftc_contract_map.csv` — verified CME FX majors only
+- `data/raw/cftc/cftc_tff_combined_raw.csv`
+- `data/raw/cftc/cftc_tff_futures_only_raw.csv`
+- `data/processed/cftc_positioning_weekly.csv`
+- `data/raw/cross_asset/cross_asset_daily.csv`
+- `data/processed/month_end_flow.csv`
 
 ## Sign convention
 
-**Positive return always means USD appreciation.**
+**Positive return / positive `usd_position_z` / positive flow ⇒ USD long / USD buying pressure.**
 
-| Pair   | USD role | Rising pair → |
-|--------|----------|---------------|
-| USDJPY | base     | USD up (+)    |
-| EURUSD | quote    | USD down (−)  |
+Long foreign-currency futures ⇒ **short USD** before basket aggregation.
 
-## Stage 2+ (stubs)
+## Stage 3+ (not done)
 
-- CFTC TFF positioning — `src/data/fetch_cftc.py`
-- Cross-asset Flow Proxy inputs — `src/data/fetch_cross_asset.py`
-- Four benchmark strategies, OOS, dashboard — see the Spec
+Four strategies, OOS, HTML dashboard (`outputs/fx_quant_backtesting_terminal.html`).
 
 ## GitHub
 
-Repo target: [niruiyang4-ctrl](https://github.com/niruiyang4-ctrl)
+https://github.com/niruiyang4-ctrl/fx_rate (private)

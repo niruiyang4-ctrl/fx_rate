@@ -10,6 +10,14 @@ tushare:
   # fx_daily row limit ~1000; download by pair × calendar year
   chunk_years: 1
 
+cftc:
+  combined_dataset: yw9f-hn96
+  futures_only_dataset: gpe5-46if
+  # Conservative availability: Tue report -> Fri publish (+3d) -> next day (+1d)
+  publication_lag_days: 3
+  available_lag_after_publication_days: 1
+  # SEK/NOK intentionally unmapped (no standard CME FX major in TFF sample)
+
 universe:
   # Preferred G10 pairs (USD-signed). Actual set = intersection with fx_obasic.
   preferred_pairs:
