@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import html
+import json
 import logging
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+REPORTS = Path(__file__).resolve().parent
 logger = logging.getLogger(__name__)
 
 COLORS = {
@@ -97,7 +100,74 @@ def _line_chart(
     return f"<div class='legend'>{''.join(legend)}</div>{svg}"
 
 
+def _column(values: pd.Series, digits: int) -> list:
+    return [None if pd.isna(v) else round(float(v), digits) for v in values]
+
+
+def interactive_payload(panels: pd.DataFrame, settings: dict) -> dict:
+    """Columnar eligible event data plus pre-registered defaults for the browser lab."""
+    horizons = [int(h) for h in settings["signals"]["horizons"]]
+    data = panels[panels["analysis_eligible"].astype(bool)].copy()
+    data["date"] = pd.to_datetime(data["date"]).dt.strftime("%Y-%m-%d")
+    dates = sorted(data["date"].unique())
+    pairs = sorted(data["pair"].unique())
+    date_index = {d: i for i, d in enumerate(dates)}
+    pair_index = {p: i for i, p in enumerate(pairs)}
+
+    offsets: dict[str, dict] = {}
+    for offset, g in data.groupby("signal_offset"):
+        g = g.sort_values(["date", "pair"])
+        offsets[str(int(offset))] = {
+            "d": [date_index[d] for d in g["date"]],
+            "p": [pair_index[p] for p in g["pair"]],
+            "pz": _column(g["usd_position_z"], 8),
+            "fz": _column(g["usd_flow_z"], 8),
+            "es": _column(g["entry_spread_bps"], 6),
+            "xs": {str(h): _column(g[f"exit_spread_bps_{h}d"], 6) for h in horizons},
+            "f": {str(h): _column(g[f"usd_fwd_{h}d"], 10) for h in horizons},
+        }
+
+    cfg = settings["signals"]
+    return {
+        "dates": dates,
+        "pairs": pairs,
+        "offsets": offsets,
+        "trainFrac": float(settings["validation"]["train_frac"]),
+        "validFrac": float(settings["validation"]["valid_frac"]),
+        "defaults": {
+            "offset": int(cfg["primary_offset_from_month_end"]),
+            "horizon": 5,
+            "thetaP": float(cfg["position_threshold"]),
+            "thetaF": float(cfg["flow_threshold"]),
+            "thetaC": float(cfg.get("combined_threshold", 1.0)),
+            "wP": float(cfg["combined_weights"]["position"]),
+            "wF": float(cfg["combined_weights"]["flow"]),
+            "slippage": float(settings["costs"]["slippage_bps"]),
+            "pairs": pairs,
+        },
+    }
+
+
+def _interactive_lab_html(settings: dict) -> str:
+    panels = pd.read_csv(ROOT / "data" / "processed" / "fx_event_panel_offsets.csv")
+    payload = json.dumps(interactive_payload(panels, settings), separators=(",", ":"))
+    payload = payload.replace("</", "<\\/")
+    engine = (REPORTS / "terminal_engine.js").read_text(encoding="utf-8")
+    ui = (REPORTS / "terminal_ui.js").read_text(encoding="utf-8")
+    return (
+        "<div class='panel full'><h2>Interactive parameter lab</h2>"
+        "<p class='sub'>Recomputes the four benchmark models in the browser from the "
+        "embedded point-in-time event panel, net of quoted spreads and slippage. "
+        "Defaults are the pre-registered settings.</p><div id='lab'></div></div>"
+        f"<script>window.FX_PAYLOAD={payload};</script>"
+        f"<script>{engine}</script><script>{ui}</script>"
+    )
+
+
 def build_dashboard() -> Path:
+    with open(ROOT / "config" / "settings.yaml", encoding="utf-8") as f:
+        settings = yaml.safe_load(f)
+    lab_html = _interactive_lab_html(settings)
     tables = ROOT / "outputs" / "tables"
     performance = pd.read_csv(tables / "strategy_performance.csv")
     monthly = pd.read_csv(tables / "monthly_returns.csv", parse_dates=["date"])
@@ -239,7 +309,11 @@ table{{border-collapse:collapse;width:100%;font-size:12px}} th,td{{padding:9px 1
 .table-wrap{{overflow:auto;max-height:430px}} svg{{width:100%;height:auto;background:#0a1728;border-radius:8px}} .legend{{display:flex;gap:14px;flex-wrap:wrap;margin-bottom:8px;color:var(--muted)}} .legend i{{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:5px}}
 .alert{{padding:11px 14px;border-radius:8px;margin:14px 0}} .danger{{background:#451a1a;color:#fecaca;border:1px solid #7f1d1d}} .ok{{background:#052e24;color:#a7f3d0;border:1px solid #065f46}}
 .tag{{color:#7dd3fc;background:#0c4a6e;padding:4px 8px;border-radius:999px;font-size:11px}} footer{{color:var(--muted);margin:25px 0 10px;font-size:12px}}
-@media(max-width:800px){{.cards,.grid{{grid-template-columns:1fr}}.panel.full{{grid-column:auto}}}}
+.lab-controls{{display:flex;flex-direction:column;gap:12px;margin-bottom:6px}} .lab-row{{display:flex;gap:16px;flex-wrap:wrap;align-items:center}}
+.lab-grid{{display:grid;grid-template-columns:repeat(3,1fr);gap:10px 18px}} .lab-field{{display:flex;flex-direction:column;gap:5px;color:var(--muted);font-size:12px}} .lab-field b{{color:#f8fafc}}
+.lab-field select{{background:#0a1728;color:var(--text);border:1px solid var(--line);border-radius:6px;padding:6px 8px;min-width:120px}} input[type=range]{{accent-color:var(--accent);width:100%}}
+.lab-pairs{{color:var(--muted);font-size:12px}} .lab-check{{color:var(--text)}} .lab-reset{{align-self:flex-start;background:#0c4a6e;color:#e0f2fe;border:1px solid #0369a1;border-radius:6px;padding:7px 12px;cursor:pointer}}
+@media(max-width:800px){{.cards,.grid,.lab-grid{{grid-template-columns:1fr}}.panel.full{{grid-column:auto}}}}
 </style></head><body><main class="wrap">
 <div><span class="tag">RESEARCH • NOT INVESTMENT ADVICE</span><h1>FX Quant Backtesting Terminal</h1>
 <p class="sub">Speculative positioning × month-end flows · Point-in-time signals · Net of quoted spreads and slippage · Generated {generated}</p></div>
@@ -251,7 +325,8 @@ table{{border-collapse:collapse;width:100%;font-size:12px}} th,td{{padding:9px 1
 <div class="card"><span>Raw audit errors</span><b>{len(quality_errors)}</b></div>
 </section>
 <section class="grid">
-<div class="panel full"><h2>5-day strategy performance</h2>{perf_table}</div>
+{lab_html}
+<div class="panel full"><h2>5-day strategy performance (pre-registered)</h2>{perf_table}</div>
 <div class="panel full"><h2>5-day equity curves (start = 100)</h2>{_line_chart(monthly, "equity", 5)}</div>
 <div class="panel full"><h2>5-day drawdowns</h2>{_line_chart(monthly, "drawdown", 5)}</div>
 <div class="panel"><h2>Final chronological holdout</h2>{oos_table}</div>

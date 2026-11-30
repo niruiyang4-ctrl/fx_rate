@@ -358,17 +358,24 @@ def summarize_candidates(
     return out.sort_values(["study", "horizon", "sharpe"], ascending=[True, True, False])
 
 
-def offset_sensitivity(settings: dict, offsets: range = range(3, 9)) -> pd.DataFrame:
-    """Re-run the unchanged benchmark models with different month-end signal days."""
+def offset_panels(offsets: range = range(3, 9)) -> pd.DataFrame:
+    """Benchmark event panels rebuilt for each month-end signal day."""
     processed = ROOT / "data" / "processed"
     cross = load_cross_asset()
     calendar = load_fx_common_calendar()
     fx = pd.read_csv(processed / "fx_daily_g10_features.csv")
     basket = pd.read_csv(processed / "cftc_positioning_weekly.csv")
-    rows: list[pd.DataFrame] = []
+    frames: list[pd.DataFrame] = []
     for offset in offsets:
         flow = build_flow_panel(cross, signal_offset=offset, common_calendar=calendar)
-        panel = build_event_panel(fx, flow, basket)
+        frames.append(build_event_panel(fx, flow, basket).assign(signal_offset=offset))
+    return pd.concat(frames, ignore_index=True)
+
+
+def offset_sensitivity(panels: pd.DataFrame, settings: dict) -> pd.DataFrame:
+    """Re-run the unchanged benchmark models with different month-end signal days."""
+    rows: list[pd.DataFrame] = []
+    for offset, panel in panels.groupby("signal_offset"):
         evaluation = evaluate_models(panel, settings)
         monthly = build_monthly_returns(evaluation)
         perf = performance_table(
@@ -376,7 +383,7 @@ def offset_sensitivity(settings: dict, offsets: range = range(3, 9)) -> pd.DataF
             evaluation[evaluation["trade_side"] != 0],
             sample=f"offset_T-{offset}",
         )
-        perf.insert(1, "signal_offset", offset)
+        perf.insert(1, "signal_offset", int(offset))
         rows.append(perf)
     return pd.concat(rows, ignore_index=True)
 
@@ -415,7 +422,9 @@ def run() -> dict[str, Path]:
         ignore_index=True,
     )
     summary = summarize_candidates(evaluations, settings)
-    offsets = offset_sensitivity(settings)
+    panels = offset_panels()
+    panels.to_csv(processed / "fx_event_panel_offsets.csv", index=False)
+    offsets = offset_sensitivity(panels, settings)
 
     tables = ROOT / "outputs" / "tables"
     tables.mkdir(parents=True, exist_ok=True)

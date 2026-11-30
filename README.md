@@ -117,6 +117,19 @@ A second exploratory study (`src/backtest/signal_research.py`) tests:
 - signal-day sensitivity of the four benchmarks (T-3 to T-8)
 
 Every candidate's p-value is Holm-adjusted for the number of variants tried.
+
+## Interactive parameter lab
+
+The dashboard embeds the eligible event panels for signal days T-3 to T-8 and
+recomputes the four benchmark models in the browser
+(`src/reports/terminal_engine.js`). Adjustable: signal day, holding period,
+positioning / flow / combined thresholds, combined weights, slippage, and the
+pair set. Each run shows full-sample metrics plus development / validation /
+holdout Sharpe. Changing any parameter turns on an in-sample warning and a
+count of combinations tried in the session.
+
+`tests/test_terminal_engine.py` runs the JavaScript engine under Node and
+requires it to match the Python pipeline exactly (skipped if `node` is absent).
 Outputs: `signal_research_summary.csv`, `signal_research_ledger.csv`,
 `signal_offset_sensitivity.csv`.
 
